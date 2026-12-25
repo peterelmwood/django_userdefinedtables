@@ -16,6 +16,7 @@ from userdefinedtables.models import (
     List,
     LookupColumn,
     Row,
+    get_entry_type_for_column,
 )
 
 # The UniqueConstraint on Column that forbids two columns with the same name in one list
@@ -53,18 +54,6 @@ def get_column_type_instance(column):
     return None
 
 
-def get_entry_type_for_column_type(column_model_name):
-    """Map a column model name to its matching entry type class."""
-    for entry_type in ENTRY_TYPES:
-        entry_model_name = entry_type._meta.model_name
-        stem = entry_model_name.removesuffix("entry")
-        if stem == column_model_name:
-            return entry_type
-        if not stem.endswith("column") and f"{stem}column" == column_model_name:
-            return entry_type
-    return None
-
-
 def get_columns_with_types(columns):
     columns_with_types = []
     for column in columns:
@@ -81,7 +70,7 @@ def get_columns_with_types(columns):
             lookup_entries = []
             lookup_column_type = get_column_type_instance(column_type.lookup_column)
             if lookup_column_type:
-                lookup_entry_type = get_entry_type_for_column_type(lookup_column_type._meta.model_name)
+                lookup_entry_type = get_entry_type_for_column(type(lookup_column_type))
                 if lookup_entry_type:
                     lookup_entries = list(
                         lookup_entry_type.objects.filter(
@@ -233,7 +222,7 @@ def add_row(request, list_pk):
                     if not column_type:
                         continue
 
-                    entry_type = get_entry_type_for_column_type(column_type._meta.model_name)
+                    entry_type = get_entry_type_for_column(type(column_type))
                     if not entry_type:
                         continue
 
