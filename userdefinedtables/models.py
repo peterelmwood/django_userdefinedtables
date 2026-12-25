@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import List as TypedList
 
 from django.db import models
 from django.db.models.functions import Length
@@ -29,7 +28,7 @@ class Column(OrderableMixin, models.Model):
     index = models.PositiveBigIntegerField()
 
     class Meta:
-        constraints: TypedList = [
+        constraints: list = [
             models.UniqueConstraint(
                 fields=["name", "list"],
                 name="Column name cannot occur twice in one list.",
@@ -91,7 +90,7 @@ class SingleLineOfTextColumn(Column):
     class Meta:
         constraints = [
             models.CheckConstraint(
-                check=models.Q(maximum_length__lte=255), name="maximum_length field value cannot exceed 255."
+                condition=models.Q(maximum_length__lte=255), name="maximum_length field value cannot exceed 255."
             ),
         ]
 
@@ -163,7 +162,7 @@ class NumericalColumn(models.Model):
         abstract = True
         constraints = [
             models.CheckConstraint(
-                check=models.Q(maximum__gte=models.F("minimum"), maximum__isnull=False, minimum__isnull=False)
+                condition=models.Q(maximum__gte=models.F("minimum"), maximum__isnull=False, minimum__isnull=False)
                 | models.Q(maximum__isnull=True)
                 | models.Q(minimum__isnull=True),
                 name="%(class)s.minimum cannot exceed %(class)s.maximum.",
@@ -219,18 +218,18 @@ class CurrencyEntry(Entry):
         on_delete=models.CASCADE,
     )
 
+    def __str__(self) -> str:
+        return f"${self.value}"
+
+    def __repr__(self) -> str:
+        return self.__str__()
+
     def save(self, *args, **kwargs):
         if (self.column.minimum is not None and self.column.minimum > self.value) or (
             self.column.maximum is not None and self.column.maximum < self.value
         ):
             raise ValueError(f"CurrencyEntry.value must be between {self.column.minimum} and {self.column.maximum}")
         super().save(*args, **kwargs)
-
-    def __str__(self) -> str:
-        return f"${self.value}"
-
-    def __repr__(self) -> str:
-        return self.__str__()
 
 
 class DateTimeColumn(Column):
@@ -352,3 +351,37 @@ ENTRY_TYPES = [
     LookupColumnEntry,
     URLColumnEntry,
 ]
+
+
+# Create mappings between column types and entry types
+# These are index-aligned lists, so we can create bidirectional mappings
+COLUMN_TO_ENTRY = dict(zip(COLUMN_TYPES, ENTRY_TYPES, strict=True))
+ENTRY_TO_COLUMN = dict(zip(ENTRY_TYPES, COLUMN_TYPES, strict=True))
+
+
+def get_entry_type_for_column(column_type):
+    """
+    Get the corresponding entry type class for a given column type class.
+
+    Args:
+        column_type: A column type class (e.g., SingleLineOfTextColumn)
+
+    Returns:
+        The corresponding entry type class (e.g., SingleLineOfTextColumnEntry)
+        or None if not found
+    """
+    return COLUMN_TO_ENTRY.get(column_type)
+
+
+def get_column_type_for_entry(entry_type):
+    """
+    Get the corresponding column type class for a given entry type class.
+
+    Args:
+        entry_type: An entry type class (e.g., SingleLineOfTextColumnEntry)
+
+    Returns:
+        The corresponding column type class (e.g., SingleLineOfTextColumn)
+        or None if not found
+    """
+    return ENTRY_TO_COLUMN.get(entry_type)
