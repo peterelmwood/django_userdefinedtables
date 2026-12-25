@@ -147,8 +147,9 @@ class AddRowViewBinaryColumnTestCase(TestCase):
         response = add_row(request, list_pk=list_1.pk)
 
         # ASSERT
-        # Should still redirect (row is created but with error message)
-        self.assertEqual(response.status_code, 302)
+        # The form is shown again and the incomplete row is rolled back
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Row.objects.filter(list=list_1).exists())
 
         # Check that an error message was added
         message_list = list(messages)
