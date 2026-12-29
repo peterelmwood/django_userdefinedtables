@@ -1,45 +1,95 @@
-# Dependabot configuration
-# Docs: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-#
-# Every ecosystem is capped at 5 open pull requests so the queue stays reviewable.
-# Labels are left at Dependabot's defaults ("dependencies" plus a per-ecosystem label),
-# which Dependabot creates in the repository on first run if they are missing.
-# Note: Dependabot does not manage .pre-commit-config.yaml; bump hook revisions manually
-# with `pre-commit autoupdate`.
+# Dependabot: which dependencies are checked, and how updates arrive.
+# Small (minor and patch) updates come as one grouped pull request a month, large (major)
+# ones as separate pull requests. Security fixes do not wait for the schedule, but they need
+# Dependabot security updates switched on in the repository settings.
+# Merging a pull request into main publishes to PyPI unless it is labelled release:skip, so updates
+# that do not touch the library get that label.
 version: 2
-updates:
-  # GitHub Actions used in .github/workflows/*.yml
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
 
-  # Library and development dependencies: pyproject.toml + uv.lock
+updates:
+  # The library and its development tools (pyproject.toml, uv.lock).
   - package-ecosystem: "uv"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 3
     groups:
-      # Dev-only tooling lands in a single PR so the budget stays free for
-      # Django and Pillow bumps that need a real test run.
-      dev-tooling:
-        patterns:
-          - "ruff"
-          - "pre-commit"
-          - "model-bakery"
+      small-updates:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      security-fixes:
+        applies-to: "security-updates"
+        patterns: ["*"]
 
-  # Example project dependencies: example/requirements.txt
-  - package-ecosystem: "pip"
+  # The example project (example/pyproject.toml, example/uv.lock).
+  - package-ecosystem: "uv"
     directory: "/example"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "release:skip"]
+    groups:
+      small-updates:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      security-fixes:
+        applies-to: "security-updates"
+        patterns: ["*"]
+    ignore:
+      # This library itself. Each release would ask for an update here, and merging it would release again.
+      - dependency-name: "django-userdefinedtables"
 
-  # Example project base image: example/Dockerfile
+  # Base images in the Dockerfiles.
   - package-ecosystem: "docker"
     directory: "/example"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "release:skip"]
+    groups:
+      small-updates:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Images in the compose files.
+  - package-ecosystem: "docker-compose"
+    directory: "/example"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "release:skip"]
+    groups:
+      small-updates:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # A new PostgreSQL major version cannot read the old data folder, so it is a planned move.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+
+  # Hook versions in .pre-commit-config.yaml.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "release:skip"]
+    groups:
+      small-updates:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Actions used in .github/workflows.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "release:skip"]
+    groups:
+      small-updates:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      security-fixes:
+        applies-to: "security-updates"
+        patterns: ["*"]

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Building from source now needs setuptools 84 or newer. Refreshed the locked development and test dependencies.
+- The example project installs its packages with uv, from `example/pyproject.toml` and `example/uv.lock`.
 
 ## [0.0.21] - 2026-10-10
 
