@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
     hooks:
       - id: check-ast
       - id: check-case-conflict
@@ -20,20 +20,20 @@ repos:
         args: ["--no-sort-keys"]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.8
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
     hooks:
       - id: ruff-check
         args: ["--fix"]
       - id: ruff-format
 
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.12.15
+    rev: eec2b3c4f52295313b08b04f928ab2479e468b5c  # frozen: 0.12.15
     hooks:
       # Keep uv.lock in sync with pyproject.toml
       - id: uv-lock
 
   - repo: https://github.com/adamchainz/django-upgrade
-    rev: 1.32.0
+    rev: 423ab5081e037d3c692113d654d49ea9e3ee0066  # frozen: 1.32.0
     hooks:
       - id: django-upgrade
         args: ["--target-version", "5.2"]
