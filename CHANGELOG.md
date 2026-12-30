@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `Choice` objects now show their choice text, for example in form dropdowns and the admin (#14)
 - Building from source now needs setuptools 84 or newer. Refreshed the locked development and test dependencies.
 
 ## [0.0.21] - 2026-10-10
