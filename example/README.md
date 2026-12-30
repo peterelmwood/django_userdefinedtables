@@ -54,22 +54,22 @@ docker run --publish 8001:8000 \
 
 3. Install dependencies:
    ```bash
-   pip install -r requirements.txt
+   uv sync
    ```
 
 4. Run migrations:
    ```bash
-   python manage.py migrate
+   uv run manage.py migrate
    ```
 
 5. Create a superuser (optional):
    ```bash
-   python manage.py createsuperuser
+   uv run manage.py createsuperuser
    ```
 
 6. Start the development server:
    ```bash
-   python manage.py runserver 8001
+   uv run manage.py runserver 8001
    ```
 
 ## Running the Tests
@@ -77,15 +77,15 @@ docker run --publish 8001:8000 \
 The example project's tests use `example/test_settings.py`, which swaps PostgreSQL for SQLite so no
 database server is needed. The example is a standalone Django project whose packages are imported
 relative to the `example/` directory (for instance `example.apps.userplayground`), so the tests must be
-run from that directory. `PYTHONPATH=..` makes the `userdefinedtables` package from this repository
-importable without installing it:
+run from that directory. `--project ..` runs them with this repository's own environment, so they test
+the `userdefinedtables` package from the repository and not the released one that the example installs:
 
 ```bash
 cd example
-PYTHONPATH=.. python manage.py test example.apps.userplayground --settings=test_settings
+uv run --project .. manage.py test example.apps.userplayground --settings=test_settings
 ```
 
-This is the same command the CI workflows run. Running `manage.py test` from the repository root uses
+The CI workflows run the same tests. Running `manage.py test` from the repository root uses
 the root `test_settings.py`, which only covers the `userdefinedtables` package and cannot serve the
 example's views.
 

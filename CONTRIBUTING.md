@@ -120,30 +120,13 @@ This produces an sdist and a wheel in `dist/`. The version is read from `userdef
 
 ## Dependency Updates
 
-Dependency bumps are raised automatically by [Dependabot](https://docs.github.com/en/code-security/dependabot)
-according to `.github/dependabot.yml`. It watches the GitHub Actions workflows, the Python requirements for the
-library and the example project, and the example project's Docker base image, and opens at most five pull requests
-per ecosystem at a time.
+[Dependabot](https://docs.github.com/en/code-security/dependabot) raises dependency updates as pull requests,
+according to `.github/dependabot.yml`. Once a month it checks the library and its development tools
+(`pyproject.toml` and `uv.lock`), the example project (`example/pyproject.toml` and `example/uv.lock`), the example's
+Docker and Compose images, the pre-commit hooks and the GitHub Actions workflows. Small updates of one kind share one
+pull request, and each major version gets its own.
 
-Please review and merge those pull requests rather than opening manual version bumps. The one exception is
-`.pre-commit-config.yaml`, which Dependabot does not manage; refresh it with:
-
-```bash
-pre-commit autoupdate
-```
-
-## Dependency Updates
-
-Dependency bumps are raised automatically by [Dependabot](https://docs.github.com/en/code-security/dependabot)
-according to `.github/dependabot.yml`. It watches the GitHub Actions workflows, `pyproject.toml`/`uv.lock` for the
-library and its development tooling, the example project's `requirements.txt`, and the example project's Docker base
-image, and opens at most five pull requests per ecosystem at a time.
-
-Please review and merge those pull requests rather than opening manual version bumps. The one exception is
-`.pre-commit-config.yaml`, which Dependabot does not manage; refresh it with:
-
-```bash
-uv run pre-commit autoupdate
+Please review and merge those pull requests rather than opening manual version bumps for single packages.
 
 ## Releasing
 

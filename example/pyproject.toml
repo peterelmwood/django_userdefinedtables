@@ -1,0 +1,16 @@
+# The packages of the example project. It installs django_userdefinedtables from PyPI, as a user would.
+[project]
+name = "django-userdefinedtables-example"
+version = "0.0.0"
+description = "Example project for django_userdefinedtables"
+requires-python = ">=3.12"
+dependencies = [
+    "django",
+    "django-bootstrap5",
+    "django-userdefinedtables",
+    "pillow",
+    "psycopg2-binary",
+]
+
+[tool.uv]
+package = false
