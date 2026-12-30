@@ -1,23 +1,13 @@
 from django.contrib import messages
-from django.core.exceptions import ObjectDoesNotExist
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import generic
 from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_POST
 
-from example.apps.userplayground.forms import AddColumnForm, AddTableForm
-from userdefinedtables.models import (
-    COLUMN_TYPES,
-    ENTRY_TYPES,
-    Choice,
-    ChoiceColumn,
-    Column,
-    Entry,
-    List,
-    LookupColumn,
-    Row,
-    get_entry_type_for_column,
-)
+from example.apps.userplayground.columns import get_display_values, get_entries, with_column_types
+from example.apps.userplayground.forms import AddColumnForm, AddRowForm, AddTableForm
+from userdefinedtables.models import ENTRY_TYPES, Column, List
 
 # The UniqueConstraint on Column that forbids two columns with the same name in one list
 COLUMN_NAME_CONSTRAINT = next(
@@ -42,47 +32,6 @@ def is_duplicate_column_name_error(exc):
 
 def add_duplicate_column_name_error(form, column):
     form.add_error("name", f"A column named '{column.name}' already exists in this list.")
-
-
-def get_column_type_instance(column):
-    """Get the specific column type instance for a column."""
-    for col_type in COLUMN_TYPES:
-        try:
-            return getattr(column, col_type._meta.model_name)
-        except (AttributeError, ObjectDoesNotExist):
-            continue
-    return None
-
-
-def get_columns_with_types(columns):
-    columns_with_types = []
-    for column in columns:
-        column_type = get_column_type_instance(column)
-        type_name = column_type.__class__.__name__ if column_type else "Unknown"
-        col_info = {
-            "column": column,
-            "type_name": type_name,
-        }
-
-        if isinstance(column_type, ChoiceColumn):
-            col_info["choices"] = Choice.objects.all()
-        elif isinstance(column_type, LookupColumn):
-            lookup_entries = []
-            lookup_column_type = get_column_type_instance(column_type.lookup_column)
-            if lookup_column_type:
-                lookup_entry_type = get_entry_type_for_column(type(lookup_column_type))
-                if lookup_entry_type:
-                    lookup_entries = list(
-                        lookup_entry_type.objects.filter(
-                            column=lookup_column_type,
-                            row__in=column_type.lookup_list.rows.all(),
-                        ).select_related("row")
-                    )
-            col_info["lookup_entries"] = lookup_entries
-
-        columns_with_types.append(col_info)
-
-    return columns_with_types
 
 
 class ListsView(generic.ListView):
@@ -110,7 +59,7 @@ def add_table(request):
 @csrf_protect
 def add_column(request, list_pk=None):
     my_list = get_object_or_404(List, pk=list_pk)
-    columns = my_list.columns.all()
+    columns = with_column_types(my_list.columns)
 
     if request.method == "POST":
         # The list is passed in so the form can reject column names that already exist in it
@@ -161,6 +110,7 @@ def add_column(request, list_pk=None):
     return render(request, "add_column.html", context={"form": form, "columns": columns, "list": my_list})
 
 
+@require_POST
 def delete_column(request, list_pk, column_pk):
     my_list = get_object_or_404(List, pk=list_pk)
     column = get_object_or_404(my_list.columns, pk=column_pk)
@@ -173,7 +123,7 @@ def delete_column(request, list_pk, column_pk):
 def list_detail(request, list_pk):
     """View to display list with all rows and data."""
     my_list = get_object_or_404(List, pk=list_pk)
-    columns = list(my_list.columns.all().order_by("index"))
+    columns = list(with_column_types(my_list.columns).order_by("index"))
     rows = list(my_list.rows.all().order_by("index"))
 
     # Prefetch all entries for the displayed rows and columns to avoid
@@ -184,9 +134,11 @@ def list_detail(request, list_pk):
     entries_by_key = {}
     if row_ids and column_ids:
         for entry_type in ENTRY_TYPES:
-            for entry in entry_type.objects.filter(row_id__in=row_ids, column_id__in=column_ids):
+            for entry in get_entries(entry_type, row_id__in=row_ids, column_id__in=column_ids):
                 # There should be at most one entry per (row, column) pair.
                 entries_by_key[(entry.row_id, entry.column_id)] = entry
+
+    display_values = get_display_values(entries_by_key.values())
 
     # Build table data
     table_data = []
@@ -194,7 +146,7 @@ def list_detail(request, list_pk):
         row_data = {"row": row, "entries": []}
         for column in columns:
             entry = entries_by_key.get((row.id, column.id))
-            row_data["entries"].append(entry.value if entry else "")
+            row_data["entries"].append((column, display_values[entry.pk] if entry else ""))
         table_data.append(row_data)
 
     context = {
@@ -209,99 +161,20 @@ def list_detail(request, list_pk):
 def add_row(request, list_pk):
     """View to add a new row with data entry."""
     my_list = get_object_or_404(List, pk=list_pk)
-    columns = list(my_list.columns.all().order_by("index"))
 
     if request.method == "POST":
-        has_errors = False
-        try:
-            with transaction.atomic():
-                row = Row.objects.create(list=my_list)
-
-                for column in columns:
-                    column_type = get_column_type_instance(column)
-                    if not column_type:
-                        continue
-
-                    entry_type = get_entry_type_for_column(type(column_type))
-                    if not entry_type:
-                        continue
-
-                    field_name = f"column_{column.pk}"
-                    entry_model_name = entry_type._meta.model_name
-
-                    if entry_model_name == "binarycolumnentry":
-                        normalized = request.POST.get(field_name, "").strip().lower()
-                        if not normalized:
-                            if column.required:
-                                messages.error(request, f"Value is required for {column.name}")
-                                has_errors = True
-                            continue
-                        if normalized in ["true", "1", "yes", "on"]:
-                            value = True
-                        elif normalized in ["false", "0", "no", "off"]:
-                            value = False
-                        else:
-                            value = False
-                        entry_type.objects.create(row=row, column=column_type, value=value)
-                    elif entry_model_name == "choiceentry":
-                        choice_id = request.POST.get(field_name, "").strip()
-                        if not choice_id:
-                            if column.required:
-                                messages.error(request, f"Choice is required for {column.name}")
-                                has_errors = True
-                            continue
-                        choice = Choice.objects.filter(pk=choice_id).first()
-                        if not choice:
-                            messages.error(request, f"Invalid choice selected for {column.name}")
-                            has_errors = True
-                            continue
-                        entry_type.objects.create(row=row, column=column_type, value=choice)
-                    elif entry_model_name == "picturecolumnentry":
-                        uploaded_file = request.FILES.get(field_name)
-                        if not uploaded_file:
-                            if column.required:
-                                messages.error(request, f"Picture is required for {column.name}")
-                                has_errors = True
-                            continue
-                        entry_type.objects.create(row=row, column=column_type, value=uploaded_file)
-                    elif entry_model_name == "lookupcolumnentry":
-                        lookup_entry_id = request.POST.get(field_name, "").strip()
-                        if not lookup_entry_id:
-                            if column.required:
-                                messages.error(request, f"Lookup value is required for {column.name}")
-                                has_errors = True
-                            continue
-                        lookup_entry = Entry.objects.filter(pk=lookup_entry_id).first()
-                        if not lookup_entry:
-                            messages.error(request, f"Invalid lookup value selected for {column.name}")
-                            has_errors = True
-                            continue
-                        entry_type.objects.create(row=row, column=column_type, value=lookup_entry)
-                    else:
-                        value = request.POST.get(field_name, "")
-                        if not value:
-                            if column.required:
-                                messages.error(request, f"Value is required for {column.name}")
-                                has_errors = True
-                            continue
-                        entry_type.objects.create(row=row, column=column_type, value=value)
-
-                if has_errors:
-                    raise ValueError("row_validation_failed")
-        except ValueError as exc:
-            if str(exc) != "row_validation_failed":
-                raise
-        else:
+        form = AddRowForm(request.POST, request.FILES, list=my_list)
+        if form.is_valid():
+            form.save()
             messages.success(request, "Row added successfully!")
             return redirect("list_detail", list_pk=list_pk)
-
-    context = {
-        "list": my_list,
-        "columns_with_types": get_columns_with_types(columns),
-    }
-    return render(request, "add_row.html", context=context)
+    else:
+        form = AddRowForm(list=my_list)
+    # An invalid POST falls through and re-renders the bound form with its errors
+    return render(request, "add_row.html", context={"form": form, "list": my_list})
 
 
+@require_POST
 def delete_row(request, list_pk, row_pk):
     """Delete a row."""
     my_list = get_object_or_404(List, pk=list_pk)

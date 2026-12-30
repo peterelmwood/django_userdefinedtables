@@ -138,6 +138,9 @@ class ChoiceColumn(Column):
 class Choice(models.Model):
     choice = models.CharField(max_length=255)
 
+    def __str__(self) -> str:
+        return self.choice
+
 
 class ChoiceEntry(Entry):
     value = models.ForeignKey(

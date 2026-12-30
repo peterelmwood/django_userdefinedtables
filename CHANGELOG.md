@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `Choice` objects now show their choice text, for example in form dropdowns and the admin (#14)
+
 ## [0.0.21] - 2026-10-10
 
 - Maintenance release with no user-facing changes.

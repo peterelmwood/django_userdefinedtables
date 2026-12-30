@@ -151,7 +151,5 @@ class AddRowViewBinaryColumnTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Row.objects.filter(list=list_1).exists())
 
-        # Check that an error message was added
-        message_list = list(messages)
-        error_messages = [m for m in message_list if "required" in str(m).lower()]
-        self.assertGreater(len(error_messages), 0, "Should have an error message about required field")
+        # The error is shown next to the field
+        self.assertContains(response, "This field is required.")
