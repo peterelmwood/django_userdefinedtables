@@ -20,6 +20,12 @@ updates:
       security-fixes:
         applies-to: "security-updates"
         patterns: ["*"]
+    ignore:
+      # Dependabot asks for one Django version for every Python. Django 6 needs Python 3.12 and the library
+      # still supports 3.11, so that fails. A Django 5.2 update can drop the 6.x entry from uv.lock: run
+      # `uv lock --upgrade-package django` on it. Remove this rule when support for Python 3.11 ends.
+      - dependency-name: "django"
+        update-types: ["version-update:semver-major"]
 
   # The example project (example/pyproject.toml, example/uv.lock).
   - package-ecosystem: "uv"

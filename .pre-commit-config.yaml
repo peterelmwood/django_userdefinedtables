@@ -27,13 +27,13 @@ repos:
       - id: ruff-format
 
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: eec2b3c4f52295313b08b04f928ab2479e468b5c  # frozen: 0.12.15
+    rev: 9c045ec19dc98040ec6b39dc18b1939e9640187a  # frozen: 0.14.0
     hooks:
       # Keep uv.lock in sync with pyproject.toml
       - id: uv-lock
 
   - repo: https://github.com/adamchainz/django-upgrade
-    rev: 423ab5081e037d3c692113d654d49ea9e3ee0066  # frozen: 1.32.0
+    rev: 5ccd385680292c5e5b10bedf0a3e509b5e6e9da8  # frozen: 1.33.0
     hooks:
       - id: django-upgrade
         args: ["--target-version", "5.2"]
