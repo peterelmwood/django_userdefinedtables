@@ -20,6 +20,11 @@ updates:
       security-fixes:
         applies-to: "security-updates"
         patterns: ["*"]
+    ignore:
+      # Django 6 needs Python 3.12, and the library still supports 3.11, so uv finds no version for it
+      # and the whole update fails. Remove this rule when support for Python 3.11 ends.
+      - dependency-name: "django"
+        update-types: ["version-update:semver-major"]
 
   # The example project (example/pyproject.toml, example/uv.lock).
   - package-ecosystem: "uv"
